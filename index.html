@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMSAT Packet Terminal</title><style>
+body{font-family:system-ui;background:#07111f;color:#e8f2ff;margin:0;padding:16px}h1{font-size:24px}
+.card{background:#0d1d33;border:1px solid #245;border-radius:14px;padding:14px;margin:12px 0}
+button,input,textarea{font-size:17px;padding:12px;border-radius:10px;border:1px solid #357}
+button{background:#157347;color:#fff;cursor:pointer}.ghost{background:#123}
+#term{background:#000;color:#7dff9a;font-family:ui-monospace,monospace;height:320px;overflow:auto;padding:12px;border-radius:12px;white-space:pre-wrap}
+label{display:block;padding:8px;border-bottom:1px solid #234}small{color:#bcd}.warn{color:#ffd166}
+</style></head><body>
+<h1>🛰️ AMSAT Packet Terminal</h1>
+<p>Pick one, many, or all satellites. Type a message. <b>Simulate</b> shows it forwarded back.</p>
+<p class="warn"><b>Plain truth:</b> this web page cannot transmit to space. Live sending needs your ham license + callsign, Direwolf KISS TNC, and a VHF/UHF radio + antenna, during a pass overhead. Simulate is default and clearly labeled.</p>
+<div class="card"><button onclick="pickAll(true)">Pick ALL</button> <button class="ghost" onclick="pickAll(false)">Clear</button>
+<span id="count"></span><div id="sats">Loading satellites…</div></div>
+<div class="card"><input id="call" placeholder="Your ham callsign (simulate: N0CALL)" style="width:96%">
+<textarea id="msg" rows="3" style="width:96%" placeholder="Write message to send…"></textarea><br>
+<button onclick="sendMsg()">Send to picked satellites (SIMULATE forward back)</button>
+<button class="ghost" onclick="liveHelp()">Live mode instructions</button></div>
+<div id="term"></div>
+<div class="card"><h3>Live mode</h3><ol>
+<li>Get ham Technician license (or higher) and callsign.</li>
+<li>Install Direwolf, connect computer audio to VHF/UHF radio.</li>
+<li>Check pass overhead (Gpredict / AMSAT pass predictions, fresh TLEs from CelesTrak) and status at amsat.org/status.</li>
+<li>Tune uplink/downlink above, Doppler-correct, CTCSS tone if listed.</li>
+<li>Run: <code>python3 amsat_terminal.py --live --callsign YOURCALL</code></li></ol>
+<p><small>Sources: AMSAT FM list updated 2026-12-17, AMSAT Linear list updated 2026-10-31. Frequencies nominal. QO-100 is geostationary over Europe/Africa/Asia, not usable from most of the Americas. Linear SSB/CW birds are not packet digipeaters — voice/CW only.</small></p></div>
+<script>
+let SATS=[];
+const term=document.getElementById('term');
+function log(s){term.textContent+=s+"\n";term.scrollTop=term.scrollHeight}
+fetch('satellites.json').then(r=>r.json()).then(d=>{SATS=d.satellites;render()}).catch(e=>{document.getElementById('sats').textContent='Could not load satellites.json: '+e});
+function render(){document.getElementById('sats').innerHTML=SATS.map((s,i)=>`<label><input type="checkbox" class="sat" value="${i}" onchange="upd()"> <b>${s.id}</b> — ${s.name}<br><small>${s.type} · up ${s.uplink_mhz||s.uplink} · down ${s.downlink_mhz||s.downlink}${s.ctcss_hz?' · CTCSS '+s.ctcss_hz+'Hz':''} · ${s.mode}<br>Status: ${s.status}</small></label>`).join('');upd()}
+function picked(){return [...document.querySelectorAll('.sat:checked')].map(x=>SATS[+x.value])}
+function upd(){document.getElementById('count').textContent=' Picked: '+picked().length+' / '+SATS.length}
+function pickAll(v){document.querySelectorAll('.sat').forEach(x=>x.checked=v);upd()}
+function sendMsg(){const sel=picked(),m=document.getElementById('msg').value.trim(),call=(document.getElementById('call').value.trim()||'N0CALL').toUpperCase();
+ if(!sel.length)return log('[pick at least one satellite]'); if(!m)return log('[write a message first]');
+ sel.forEach((s,i)=>{log(`[TX -> ${s.id}] up ${s.uplink_mhz||s.uplink} MHz path ${s.digipeater_path||'DIRECT'} : [${s.id}] ${m}`);
+  setTimeout(()=>log(`[SIMULATED RX <- ${s.id} forwarded back] ${call}>${s.digipeater_path||'DIRECT'}*: [${s.id}] ${m}`),400+i*250)});}
+function liveHelp(){log('[LIVE] Web page cannot key a radio. Use python3 amsat_terminal.py --live --callsign YOURCALL with Direwolf + VHF/UHF radio during a pass.')}
+log('AMSAT Packet Terminal ready. SIMULATE mode.');
+</script></body></html>
